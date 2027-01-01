@@ -13,12 +13,15 @@ test('Replica set authentication, privacy, reconciliation and financial lifecycl
   await mongoose.connect(process.env.TEST_MONGODB_URI!,{dbName:'test_'+randomUUID()})
   const server=app.listen(0,'127.0.0.1')
   t.after(async()=>{server.close();await mongoose.connection.dropDatabase();await mongoose.disconnect()})
+  await new Promise<void>((resolve,reject)=>{
+    server.once('listening',resolve)
+    server.once('error',reject)
+  })
   await Promise.all(Object.values(mongoose.models).map(model=>model.init()))
   await Settings.create({_id:'site',enabled:true,amounts:true,names:false,rates:[{month:'2000-01',amount:20000}]})
   const password=randomUUID()
   const email='test@example.org'
   await Admin.create({email,hash:await bcrypt.hash(password,12)})
-  await new Promise<void>(resolve=>server.once('listening',resolve))
   const address=server.address()
   assert.ok(address&&typeof address!=='string')
   const baseUrl='http://127.0.0.1:'+address.port+'/api/v1'

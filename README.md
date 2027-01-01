@@ -145,7 +145,7 @@ Render free services sleep after 15 minutes of inactivity. Cold starts can take 
 ## GitHub Pages
 
 1. Open [Pages settings](https://github.com/bilalparray/masjidgousia/settings/pages) and select **GitHub Actions** as the source. GitHub Free requires a public repository for Pages.
-2. Push to main or run **Verify and deploy** from [Actions](https://github.com/bilalparray/masjidgousia/actions). The workflow runs lint, type checks, tests and builds before deploying frontend/dist.
+2. Push to main or run **Verify and deploy** from [Actions](https://github.com/bilalparray/masjidgousia/actions). The workflow checks frontend types and builds before deploying frontend/dist. **Verify backend** runs lint and database tests independently.
 3. Open [the homepage](https://bilalparray.github.io/masjidgousia/). The static site can deploy before the backend. Until the API is configured, payment records and login are unavailable.
 4. After deploying Render, add the repository variable VITE_API_BASE_URL under **Settings → Secrets and variables → Actions → Variables**. Use the public HTTPS service URL ending in /api/v1. Rerun the workflow because Vite embeds this URL during the build.
 5. Check [payments](https://bilalparray.github.io/masjidgousia/#/payments) and [admin login](https://bilalparray.github.io/masjidgousia/#/login). Hash routes support refreshing pages on static hosting. For a custom domain update FRONTEND_URL in Render to the new origin.
