@@ -5,7 +5,11 @@ import {balances,obligations,allocate,current,summary,next,type Rate} from './le
 import type {family,payment} from './validation.ts'
 import type {z} from 'zod'
 export class Failure extends Error{
-  constructor(message:string,public status=409){super(message)}
+  readonly status:number
+  constructor(message:string,status=409){
+    super(message)
+    this.status=status
+  }
 }
 export async function audit(session:ClientSession,actor:string,action:string,target:string,reason=''){
   await AuditLog.create([{actor,action,target,reason}],{session})
