@@ -6,6 +6,7 @@
     "backend"
   ],
   "scripts": {
+    "dev": "node dev.mjs",
     "build": "npm run build --workspaces",
     "test": "npm test -w backend",
     "lint": "eslint frontend/src backend/src",

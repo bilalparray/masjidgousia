@@ -3,6 +3,16 @@ import assert from 'node:assert/strict'
 import {allocate,balances,obligations,summary,next} from './ledger.ts'
 const family={joined:'2026-01'}
 const due=obligations(family,'2026-03',[],[])
+test('₹1,200 covers six months and a family rate change preserves prior months',()=>{
+  const rows=balances(obligations(family,'2026-12',[],[]),[])
+  const plan=allocate(rows,120000,[])
+  assert.deepEqual(plan.allocations.map(a=>a.month),['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06'])
+  assert.equal(plan.credit,0)
+  const changed=obligations({...family,rates:[{month:'2026-07',amount:30000}]},'2026-08',[],[])
+  const after=balances(changed,plan.allocations)
+  assert.equal(summary(after).Paid,6)
+  assert.deepEqual(allocate(after,45000,[]).allocations,[{month:'2026-07',amount:30000},{month:'2026-08',amount:15000}])
+})
 test('January through March, partial and multiple payments',()=>{
   const rows=balances(due,[{month:'2026-01',amount:20000},{month:'2026-02',amount:4000},{month:'2026-02',amount:6000}])
   assert.deepEqual(rows.map(r=>r.status),['Paid','Partial','Unpaid'])

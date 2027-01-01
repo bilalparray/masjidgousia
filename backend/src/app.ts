@@ -18,7 +18,7 @@ const secret=process.env.JWT_SECRET||''
 const origin=process.env.FRONTEND_URL
 if(secret.length<32||!origin||new URL(origin).origin!==origin) throw Error('Invalid JWT_SECRET or FRONTEND_URL')
 app.set('trust proxy',1)
-app.use(helmet(),cors({origin,methods:['GET','POST','PATCH'],allowedHeaders:['Content-Type','Authorization']}))
+app.use(helmet(),cors({origin,credentials:true,methods:['GET','POST','PATCH'],allowedHeaders:['Content-Type','Authorization']}))
 app.use(rateLimit({windowMs:60000,limit:180,standardHeaders:true,legacyHeaders:false,message:{error:'Too many requests'}}))
 app.use(express.json({limit:'128kb'}))
 app.get('/health',(_,res)=>res.status(mongoose.connection.readyState===1?200:503).json({ready:mongoose.connection.readyState===1}))
@@ -26,9 +26,10 @@ app.use('/api/v1',api)
 api.use((_,res,next)=>{res.set('Cache-Control','no-store');next()})
 const read=(end:string,id?:string)=>mongoose.connection.transaction(s=>ledger(end,s,id))
 const getMonth=(req:Request)=>v.month.parse(req.query.month??current())
-const page=(req:Request,items:unknown[])=>{
+const page=(req:Request,items:unknown[],size=20)=>{
   const number=z.coerce.number().int().min(1).max(100000).parse(req.query.page??1)
-  return {page:number,total:items.length,items:items.slice((number-1)*20,number*20)}
+  const currentPage=Math.min(number,Math.max(1,Math.ceil(items.length/size)))
+  return {page:currentPage,pageSize:size,total:items.length,items:items.slice((currentPage-1)*size,currentPage*size)}
 }
 const query=(req:Request)=>v.text.parse(req.query.q??'').toLowerCase()
 api.get('/public/settings',async(_,res)=>{
@@ -44,11 +45,11 @@ api.get('/public/announcements',async(_,res)=>{
 })
 api.get(['/public/contributions','/public/contributions/summary'],async(req,res)=>{
   const month=getMonth(req)
-  const {site,rows}=await mongoose.connection.transaction(async session=>{
+  const {site,rows,received}=await mongoose.connection.transaction(async session=>{
     const site=await Settings.findById('site').session(session).lean().orFail()
     if(!site.enabled) throw new Failure('Contribution records are unavailable',403)
     const families=await Family.find({joined:{$lte:month},$or:[{inactive:{$exists:false}},{inactive:{$gt:month}}]})
-      .select('id name consent rate').sort({id:1}).session(session).lean()
+      .select('head rate rates').sort({head:1,_id:1}).session(session).lean()
     const snapshots=await MonthlyContribution.find({month}).session(session).lean()
     const snapshotsByFamily=new Map(snapshots.map(d=>[String(d.family),d]))
     const allocations=await PaymentAllocation.aggregate<{_id:unknown;amount:number}>([
@@ -61,35 +62,52 @@ api.get(['/public/contributions','/public/contributions/summary'],async(req,res)
     const rows=families.map(f=>{
       const key=String(f._id)
       const saved=snapshotsByFamily.get(key)
-      const due=obligations({joined:month,rate:f.rate??undefined},month,site.rates as Rate[],
+      const due=obligations({joined:month,rate:f.rate??undefined,rates:f.rates as Rate[]},month,site.rates as Rate[],
         saved?[{month,amount:saved.amount,exemption:saved.exemption??undefined}]:[])
       const row=balances(due,[{month,amount:paid.get(key)??0}])[0]
-      return {...row,id:f.id,name:site.names&&f.consent?f.name:undefined}
+      return {...row,head:f.head}
     })
-    return {site,rows}
+    const receipts=site.amounts?await Payment.aggregate<{total:number}>([
+      {$match:{date:{$gte:month+'-01',$lte:month+'-31'},'reversal.time':{$exists:false}}},
+      {$group:{_id:null,total:{$sum:'$amount'}}}
+    ]).session(session):[]
+    return {site,rows,received:receipts[0]?.total??0}
   })
   const {families,Paid,Partial,Unpaid,Exempt,percent,expected,collected,pending}=summary(rows)
-  const totals={families,Paid,Partial,Unpaid,Exempt,percent,...(site.amounts?{expected,collected,pending}:{})}
+  const totals={families,Paid,Partial,Unpaid,Exempt,percent,...(site.amounts?{expected,collected,pending,received}:{})}
   if(req.path.endsWith('/summary')){res.json(totals);return}
   const q=query(req)
   const status=z.enum(['Paid','Partial','Unpaid','Exempt']).optional().parse(req.query.status)
-  const visible=rows.filter(r=>(!status||r.status===status)&&[r.id,r.name].some(s=>s?.toLowerCase().includes(q)))
-  res.json({totals,...page(req,visible.map(r=>({id:r.id,name:r.name,status:r.status,
-    ...(site.amounts?{amount:r.amount,paid:r.paid,pending:r.pending}:{})})))})
+  const visible=rows.filter(r=>(!status||r.status===status)&&r.head?.toLowerCase().includes(q))
+  res.json({totals,...page(req,visible.map(r=>({head:r.head,status:r.status,
+    ...(site.amounts?{amount:r.amount,paid:r.paid,pending:r.pending}:{})})),10)})
 })
 const dummy=bcrypt.hashSync('unavailable',12)
+const cookieName='gausia_admin'
+const secure=process.env.NODE_ENV==='production'
+const cookieOptions={httpOnly:true,secure,sameSite:secure?'none' as const:'lax' as const,path:'/api/v1'}
+const remembered=(req:Request)=>req.headers.cookie?.split(';').map(c=>c.trim()).find(c=>c.startsWith(cookieName+'='))?.slice(cookieName.length+1)
 api.post('/auth/login',rateLimit({windowMs:900000,limit:8,message:{error:'Try again later'}}),async(req,res)=>{
-  const input=z.object({email:v.email,password:z.string().max(128)}).safeParse(req.body)
+  const input=z.object({email:v.email,password:z.string().max(128),remember:z.boolean().optional()}).safeParse(req.body)
   const admin=input.success?await Admin.findOne({email:input.data.email}):null
   const validLength=input.success&&Buffer.byteLength(input.data.password)<=72
   const valid=await bcrypt.compare(validLength?input.data.password:'',admin?.hash??dummy)
-  if(!admin||!valid||!validLength) throw new Failure('Invalid credentials',401)
-  res.json({token:jwt.sign({version:admin.version},secret,{subject:String(admin._id),expiresIn:'30m',algorithm:'HS256'})})
+  if(!input.success||!admin||!valid||!validLength) throw new Failure('Invalid credentials',401)
+  const token=jwt.sign({version:admin.version},secret,{subject:String(admin._id),expiresIn:'30m',algorithm:'HS256'})
+  if(input.data.remember){
+    if(req.get('Origin')!==origin)throw new Failure('Unapproved sign-in origin',403)
+    const persistent=jwt.sign({version:admin.version,remember:true},secret,{subject:String(admin._id),expiresIn:'7d',algorithm:'HS256'})
+    res.cookie(cookieName,persistent,{...cookieOptions,maxAge:7*86400000})
+  }else res.clearCookie(cookieName,cookieOptions)
+  res.json({token})
 })
 api.use(async(req,res,next)=>{
   try{
-    const payload=jwt.verify(req.get('Authorization')?.replace(/^Bearer /,'')||'',secret,{algorithms:['HS256']})
+    const bearer=req.get('Authorization')?.replace(/^Bearer /,'')
+    if(!bearer&&req.method!=='GET'&&req.get('Origin')!==origin)throw Error()
+    const payload=jwt.verify(bearer||remembered(req)||'',secret,{algorithms:['HS256']})
     if(typeof payload==='string'||!payload.sub) throw Error()
+    if(!bearer&&payload.remember!==true)throw Error()
     if(typeof payload.version!=='number') throw Error()
     const admin=await Admin.findOne({_id:payload.sub,version:payload.version}).orFail()
     res.locals.admin=admin
@@ -107,17 +125,18 @@ api.post(['/auth/logout','/auth/change-password'],async(req,res)=>{
   }
   admin.version=(admin.version??0)+1
   await admin.save()
+  res.clearCookie(cookieName,cookieOptions)
   res.json({ok:true})
 })
 api.get('/families',async(req,res)=>{
   const q=query(req)
   const list=await Family.find().sort({id:1}).lean()
-  const items=list.filter(f=>[f.id,f.head,f.name].some(s=>s?.toLowerCase().includes(q))&&
+  const items=list.filter(f=>[f.id,f.head,f.name,f.phone,f.publicId].some(s=>s?.toLowerCase().includes(q))&&
     (!req.query.status||req.query.status===(f.inactive&&f.inactive<=current()?'Inactive':'Active')))
   res.json(req.query.export==='1'?items:page(req,items))
 })
 api.post('/families',async(req,res)=>{
-  const data=v.family.parse(req.body)
+  const data=v.family.parse({...v.newFamily.parse(req.body),joined:current()})
   res.status(201).json({id:await mongoose.connection.transaction(s=>addFamily(data,res.locals.actor,s))})
 })
 api.post('/families/import',async(req,res)=>{
@@ -125,12 +144,25 @@ api.post('/families/import',async(req,res)=>{
   let rows:Record<string,string>[]
   try{rows=parse(csv,{columns:true,skip_empty_lines:true,trim:true,bom:true})}catch{throw new Failure('Invalid CSV',400)}
   const data=z.array(v.family).min(1).max(100).parse(rows.map(r=>({
-    ...r,rate:r.rate?Number(r.rate):undefined,consent:r.consent==='true',inactive:r.inactive||undefined
+    ...r,...v.newFamily.parse(r),joined:r.joined||current(),rate:r.rate?Number(r.rate):undefined,consent:r.consent==='true',inactive:r.inactive||undefined
   })))
   if(confirm) await mongoose.connection.transaction(async s=>{
     for(const f of data) await addFamily(f,res.locals.actor,s)
   })
   res.json(data)
+})
+api.post('/families/:id/rate',async(req,res)=>{
+  const rate=z.object({month:v.month.refine(m=>m>=current()),amount:v.money}).parse(req.body)
+  await mongoose.connection.transaction(async session=>{
+    const f=await lock(v.id.parse(req.params.id),session)
+    if(f.inactive&&rate.month>=f.inactive) throw new Failure('Family inactive for this month')
+    if(await MonthlyContribution.exists({family:f._id,month:{$gte:rate.month}}).session(session))
+      throw new Failure('Choose a month after the last saved obligation')
+    f.set('rates',[...f.rates.filter(r=>r.month!==rate.month),rate].sort((a,b)=>a.month!.localeCompare(b.month!)))
+    await f.save({session})
+    await audit(session,res.locals.actor,'Family rate updated',f.id!,rate.month+' · '+rate.amount+' paise')
+  })
+  res.json({ok:true})
 })
 api.patch('/families/:id',async(req,res)=>{
   const data=v.family.parse(req.body)
@@ -178,6 +210,20 @@ api.post('/contributions/reconcile',async(_,res)=>{
 })
 api.post(['/payments','/payments/preview'],async(req,res)=>{
   res.json(await pay(v.payment.parse(req.body),res.locals.actor,req.path==='/payments'))
+})
+api.get('/monthly',async(req,res)=>{
+  const month=getMonth(req)
+  const {records}=await read(month)
+  const items=records.flatMap(f=>{
+    const row=f.rows.find(r=>r.month===month)
+    return row?[{id:f.id,head:f.head,publicId:f.phone||f.publicId||f.id,phone:f.phone,...row}]:[]
+  })
+  const q=query(req).replace(/\s/g,'')
+  const status=z.enum(['All','Paid','Pending']).default('All').parse(req.query.status)
+  const counts={All:items.length,Paid:items.filter(f=>f.status==='Paid').length,Pending:items.filter(f=>f.pending>0).length}
+  const filtered=items.filter(f=>[f.head,f.phone,f.publicId].some(v=>v?.toLowerCase().replace(/\s/g,'').includes(q))
+    &&(status==='All'||(status==='Paid'?f.status==='Paid':f.pending>0)))
+  res.json({...page(req,filtered,10),counts})
 })
 api.post('/payments/:receipt/reverse',async(req,res)=>{
   await reverse(v.required.parse(req.params.receipt),v.required.parse(req.body?.reason),res.locals.actor)

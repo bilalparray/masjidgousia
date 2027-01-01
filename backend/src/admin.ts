@@ -1,8 +1,14 @@
 import bcrypt from 'bcrypt'
+import {readFileSync} from 'node:fs'
 import mongoose from 'mongoose'
 import {Admin,connect} from './models.ts'
 import {password,email} from './validation.ts'
 try{
+  const raw=readFileSync('.env','utf8').match(/^\s*ADMIN_PASSWORD\s*=\s*(.*)$/m)?.[1]
+  if(raw?.includes('#')&&!/^["'`]/.test(raw)){
+    console.error('Wrap ADMIN_PASSWORD in double quotes in .env. An unquoted # starts a comment.')
+    process.exitCode=1
+  }else{
   const address=email.parse(process.env.ADMIN_EMAIL)
   const secret=password.parse(process.env.ADMIN_PASSWORD)
   const hash=await bcrypt.hash(secret,12)
@@ -31,6 +37,7 @@ try{
   }else{
     await Admin.create({email:address,hash})
     console.log('Administrator created')
+  }
   }
 }catch(error){
   const code=(error as {code?:string|number}).code

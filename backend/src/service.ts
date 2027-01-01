@@ -1,7 +1,7 @@
 import mongoose,{type ClientSession} from 'mongoose'
 import {createHash,randomUUID} from 'node:crypto'
 import {Family,Settings,Payment,PaymentAllocation,MonthlyContribution,AuditLog,Counter} from './models.ts'
-import {balances,obligations,allocate,current,summary,type Rate} from './ledger.ts'
+import {balances,obligations,allocate,current,summary,next,type Rate} from './ledger.ts'
 import type {family,payment} from './validation.ts'
 import type {z} from 'zod'
 export class Failure extends Error{
@@ -12,8 +12,9 @@ export async function audit(session:ClientSession,actor:string,action:string,tar
 }
 export async function addFamily(data:z.infer<typeof family>,actor:string,session:ClientSession){
   const counter=await Counter.findOneAndUpdate({_id:'family'},{$inc:{value:1}},{upsert:true,new:true,session}).orFail()
-  const id='GM-'+String(counter.value).padStart(4,'0')
-  await Family.create([{...data,id}],{session})
+  const publicId='GM-'+String(counter.value).padStart(4,'0')
+  const id=data.phone?(data.head+data.phone).replace(/\s/g,''):publicId
+  await Family.create([{...data,id,publicId}],{session})
   await audit(session,actor,'Family created',id)
   return id
 }
@@ -41,7 +42,7 @@ export async function ledger(end:string,session:ClientSession,id?:string,save=fa
   const records=families.map(f=>{
     const belongs=(a:{family:unknown})=>String(a.family)===String(f._id)
     const saved=stored.filter(belongs).map(d=>({month:d.month,amount:d.amount,exemption:d.exemption??undefined}))
-    const due=obligations({joined:f.joined!,inactive:f.inactive??undefined,rate:f.rate??undefined},end,site.rates as Rate[],saved)
+    const due=obligations({joined:f.joined!,inactive:f.inactive??undefined,rate:f.rate??undefined,rates:f.rates as Rate[]},end,site.rates as Rate[],saved)
     const rows=balances(due,active.filter(belongs).flatMap(p=>p.allocations.map(a=>({month:a.month,amount:a.amount}))))
     return {...f,rows,credit:active.filter(belongs).reduce((s,p)=>s+p.credit,0)}
   })
@@ -63,14 +64,25 @@ export async function pay(input:z.infer<typeof payment>,actor:string,commit:bool
         return {receipt:existing.receipt}
       }
     }
-    const end=[current(),...input.months].sort().at(-1)!
-    const {records}=await ledger(end,session,input.family,commit)
+    let end=[current(),...input.months].sort().at(-1)!
+    if(!input.months.length) for(let i=0;i<120&&end<'2099-12';i++) end=next(end)
+    const {records}=await ledger(end,session,input.family)
     const rows=records[0].rows
     if(input.months.some(m=>!rows.some(r=>r.month===m))) throw new Failure('Month outside membership')
     const plan=allocate(rows,input.amount,input.months)
     const preview=createHash('sha256').update(JSON.stringify([input.family,input.amount,input.date,input.method,input.months,plan])).digest('hex')
-    if(!commit) return {...plan,preview}
+    if(!commit){
+      const allocations=plan.allocations.map(a=>({
+        ...a,complete:rows.find(r=>r.month===a.month)?.pending===a.amount
+      }))
+      return {...plan,allocations,preview}
+    }
     if(input.preview!==preview) throw new Failure('Allocation changed. Preview again.')
+    const through=[current(),...plan.allocations.map(a=>a.month)].sort().at(-1)!
+    const snapshots=rows.filter(r=>r.month<=through).map(r=>({
+      updateOne:{filter:{family:f._id,month:r.month},update:{$setOnInsert:{amount:r.amount}},upsert:true}
+    }))
+    if(snapshots.length) await MonthlyContribution.bulkWrite(snapshots,{session})
     const receipt='GM-'+randomUUID()
     const [p]=await Payment.create([{...input,family:f._id,actor,receipt,credit:plan.credit}],{session})
     await PaymentAllocation.insertMany(plan.allocations.map(a=>({...a,payment:p._id,family:f._id})),{session})

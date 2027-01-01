@@ -4,14 +4,14 @@ export function next(month:string){
   const [year,m]=month.split('-').map(Number)
   return m===12 ? (year+1)+'-01' : year+'-'+String(m+1).padStart(2,'0')
 }
-export type Family={joined:string;inactive?:string;rate?:number}
+export type Family={joined:string;inactive?:string;rate?:number;rates?:Rate[]}
 export type Rate={month:string;amount:number}
 export type Due={month:string;amount:number;exemption?:string}
 export function obligations(f:Family,end:string,rates:Rate[],saved:Due[]){
   const existing=new Map(saved.map(d=>[d.month,d]))
   const result:Due[]=[]
   for(let month=f.joined;month<=end && (!f.inactive || month<f.inactive);month=next(month)){
-    const amount=f.rate ?? rates.findLast(r=>r.month<=month)?.amount ?? 20000
+    const amount=f.rates?.findLast(r=>r.month<=month)?.amount ?? f.rate ?? rates.findLast(r=>r.month<=month)?.amount ?? 20000
     result.push(existing.get(month) ?? {month,amount})
   }
   return result

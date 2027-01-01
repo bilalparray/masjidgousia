@@ -49,11 +49,11 @@ Calendar keys are YYYY-MM in Asia/Kolkata. Money uses integer paise. CSV exports
 
 Reconcile from Monthly Contributions to persist missing obligations through the current month. Public requests project missing rows from the same schedule. Recording a payment also materializes obligations through the latest selected month. The unique family/month index and transactional family revision protect concurrent changes.
 
-Payment dates describe cash received. Allocation months describe obligations settled. Choose months explicitly for advances. Empty selections allocate to the oldest unpaid obligations through the current month. Review the preview before confirmation. Excess remains as identifiable receipt credit. Reversal restores the allocated balances and removes the receipt from received totals and credit. To correct a transaction, reverse it with a reason and enter a replacement. Print from Payment History.
+Payment dates describe cash received. Allocation months describe obligations settled. Empty selections pay the oldest unpaid obligations first and continue into future months up to 120 months ahead. Explicit selections restrict allocation to those months. Review the preview before confirmation. Excess remains as identifiable receipt credit. Reversal restores the allocated balances and removes the receipt from received totals and credit. To correct a transaction, reverse it with a reason and enter a replacement. Print from Payment History.
 
 Exemptions apply to unpaid obligations and require a reason. The audit log records the administrator, timestamp, action and target. Archive retains historical debt. The profile shows the payment timeline, monthly balances and annual status grid.
 
-Import up to 100 families at a time using UTF-8 CSV. Required columns are head and joined. Optional columns include name, phone, address, notes, rate, consent and inactive. Example header:
+Add a family with the head's name and phone number. The private ID combines both without whitespace. The public ID uses the GM sequence. New families join in the current Kolkata month and use the default rate. Import up to 100 families at a time using UTF-8 CSV. Required columns are head and phone. Optional columns include joined, name, address, notes, rate, consent and inactive. Example header:
 
 ```csv
 head,joined,name,phone,address,notes,rate,consent,inactive

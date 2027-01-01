@@ -12,8 +12,8 @@ const payment=new Schema({
 },opts)
 export const Admin=mongoose.model('Admin',new Schema({email:{type:String,unique:true},hash:String,version:{type:Number,default:0}},opts))
 export const Family=mongoose.model('Family',new Schema({
-  id:{type:String,unique:true},head:String,name:String,consent:Boolean,phone:String,address:String,
-  notes:String,joined:String,inactive:String,rate:Number,revision:{type:Number,default:0}
+  id:{type:String,unique:true},publicId:{type:String,unique:true,sparse:true},head:String,name:String,consent:Boolean,phone:String,address:String,
+  notes:String,joined:String,inactive:String,rate:Number,rates:[{month:String,amount:Number,_id:false}],revision:{type:Number,default:0}
 },opts))
 export const Counter=mongoose.model('Counter',new Schema({_id:String,value:Number}))
 export const MonthlyContribution=mongoose.model('MonthlyContribution',monthly)
@@ -33,6 +33,7 @@ export async function connect(){
   if(!process.env.MONGODB_URI) throw Error('Missing database configuration')
   if(process.env.ATLAS_DNS_SERVER) setServers([process.env.ATLAS_DNS_SERVER])
   await mongoose.connect(process.env.MONGODB_URI,{maxPoolSize:8,serverSelectionTimeoutMS:15000})
+  console.log('Connected. Checking collections and indexes…')
   await Promise.all(Object.values(mongoose.models).map(model=>model.init()))
   await Settings.updateOne({_id:'site'},{$setOnInsert:{
     name:'Gousia Masjid Shareef',currency:'INR',enabled:true,amounts:true,names:false,rates:[{month:'2000-01',amount:20000}]

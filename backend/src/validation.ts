@@ -7,7 +7,11 @@ export const date=z.iso.date()
 export const text=z.string().trim().max(1000)
 export const required=text.min(1)
 export const money=z.number().int().min(1).max(100000000)
-export const id=z.string().regex(/^GM-\d{4,}$/)
+export const id=z.string().min(1).max(130).regex(/^[\p{L}\p{M}\d.'’+-]+$/u)
+export const newFamily=z.object({
+  head:required.max(100).regex(/^[\p{L}\p{M}\s.'’-]+$/u),
+  phone:required.transform(s=>s.replace(/\s/g,'')).pipe(z.string().regex(/^\+?\d{7,15}$/,'Enter a valid phone number'))
+})
 export const family=z.object({
   head:required,name:text.default(''),consent:z.boolean().default(false),phone:text.default(''),
   address:text.default(''),notes:text.default(''),joined:month.refine(m=>m<=current()),
