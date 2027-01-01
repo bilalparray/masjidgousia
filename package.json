@@ -1,0 +1,20 @@
+{
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm test -w backend",
+    "lint": "eslint frontend/src backend/src",
+    "check": "npm run check --workspaces"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "eslint": "^9.39.0",
+    "typescript-eslint": "^8.50.0",
+    "@types/node": "^24.0.0"
+  }
+}

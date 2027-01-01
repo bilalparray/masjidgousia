@@ -1,0 +1,70 @@
+@import "tailwindcss";
+:root{font-family:system-ui,sans-serif;color:#173c34;background:#faf8f1;--green:#047857;--deep:#064e3b;--gold:#d4a853}
+body{margin:0}header,nav,.brand,.button,button,.filters{display:flex;align-items:center;gap:1rem}
+header{justify-content:space-between;padding:1.2rem 5%;background:white;position:relative;z-index:2}
+.brand{font: bold 1.3rem Georgia;color:var(--deep);gap:.6rem}
+nav{font-size:.92rem;flex-wrap:wrap}nav a:hover{color:#0d9488}
+button,.button{background:var(--green);color:white;padding:.7rem 1rem;border-radius:.7rem;cursor:pointer;justify-content:center;font-weight:600;transition:filter .2s}
+button:hover,.button:hover{filter:brightness(.92)}button:disabled{opacity:.5;cursor:wait}
+.secondary{color:var(--deep);background:white;border:1px solid #b1c9c1}.gold{background:var(--gold);color:#183c32}
+.mobile{display:none}
+.login-page{display:grid;place-items:center;min-height:72vh}
+.login-card{width:min(100%,440px);padding:clamp(1.25rem,5vw,2.5rem);gap:.55rem;border-top:4px solid var(--gold)}
+.login-heading{text-align:center;color:var(--deep)}
+.login-heading svg{margin:auto;color:var(--green)}
+.login-heading h1{font-size:2rem;margin:.9rem 0 1.4rem}
+.login-field{position:relative;margin-bottom:.65rem}
+.login-field>svg{position:absolute;left:1rem;top:50%;transform:translateY(-50%);color:#52766b;pointer-events:none}
+.login-field input{padding:.85rem 3.2rem .85rem 3rem;font-size:1rem}
+.login-field input:focus{outline:2px solid var(--green);outline-offset:2px}
+.login-field button{position:absolute;right:.2rem;top:50%;transform:translateY(-50%);height:44px;width:44px;padding:0;background:transparent;color:var(--deep)}
+.login-card>button{width:100%;margin-top:.5rem;min-height:48px}
+.login-card>a{text-align:center;margin-top:.7rem;color:var(--green);font-size:.9rem}
+.login-card small{color:#a02835}
+.hero{display:grid;grid-template-columns:1.5fr 1fr;align-items:center;background-color:var(--deep);background-image:repeating-conic-gradient(from 45deg,#ffffff06 0 10deg,transparent 10deg 45deg);background-size:54px 54px;color:white;padding:clamp(2rem,6vw,6rem) 7%;gap:3rem}
+.hero small{color:#f0cf8f;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+h1,h2,h3{font-family:Georgia,serif;line-height:1.15;font-weight:600}
+h1{font-size:clamp(2rem,4.1vw,4rem);margin:1rem 0}h2{font-size:clamp(1.55rem,3vw,2.3rem);margin-bottom:1rem}h3{font-size:1.3rem;margin:.8rem 0}
+p{line-height:1.75;margin:.7rem 0 1.4rem;white-space:pre-line;overflow-wrap:anywhere}
+.hero p{max-width:580px;color:#e0eee8}
+.arch{overflow:hidden;border:6px double var(--gold);border-radius:50% 50% 1rem 1rem;aspect-ratio:1.15;max-height:420px;background:#f3e5be}
+.arch img{width:100%;height:100%;object-fit:cover}
+.mosque{height:100%;display:grid;place-items:center;position:relative;color:#976a20;padding-bottom:35%}
+.dome{position:absolute;bottom:0;width:55%;height:45%;background:var(--green);border-radius:60% 60% 0 0;box-shadow:0 -6px var(--gold)}
+.dome:before,.dome:after{content:"";position:absolute;bottom:0;left:-27%;width:14%;height:130%;background:var(--deep);border-radius:50% 50% 0 0;border-top:9px solid var(--gold)}
+.dome:after{left:113%}
+section{padding:2.5rem 5%;max-width:1360px;margin:auto}
+footer{background:var(--deep);color:white;padding:2rem 5%}footer nav{margin-bottom:1rem}
+.panel,.table,.stats>div{background:white;border:1px solid #e4e8df;box-shadow:0 5px 18px #123a2510;border-radius:1rem;padding:1.3rem;margin:1rem 0;overflow-wrap:anywhere}
+.tiles,.stats,.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}
+.tiles svg{color:var(--green)}.stats{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+.stats>div{margin:0;background:#e3f1ff;color:#174779;padding:1rem}.stats strong{display:block;font-size:1.35rem;margin-top:.3rem}
+.stats .Previous,.stats .Total,.Exempt{color:#66359a;background:#efe6fc}
+.Paid,.stats .Paid,.stats .Collected{color:#056244;background:#d8f6e8}
+.Partial,.stats .Partial,.stats .Pending{color:#874d00;background:#fff0cb}
+.Unpaid,.stats .Unpaid{color:#a02835;background:#ffe3e3}
+span[class]{border-radius:1rem;padding:.3rem .7rem;font-size:.85rem}
+progress{width:100%;height:12px;accent-color:var(--green);margin-top:.75rem}
+.filters{flex-wrap:wrap;align-items:end;margin-bottom:1rem}
+label{display:grid;gap:.35rem;font-size:.92rem;font-weight:550;min-width:0}
+input,select,textarea{background:white;padding:.65rem;border:1px solid #b8cbc3;border-radius:.55rem;width:100%;min-width:0;font-weight:400;color:#183c32}
+input[type=checkbox]{width:1.15rem;accent-color:var(--green)}
+form{display:grid;gap:1rem}form button{justify-self:start}
+.table{overflow-x:auto;padding:.6rem}table{width:100%;font-size:.91rem;text-align:left}th,td{padding:.85rem;border-bottom:1px solid #e1e9e5}th{background:#eff6f3}td a{color:var(--green);text-decoration:underline}
+.skeleton{height:12rem;background:#e3eee8;border-radius:1rem;animation:pulse 1.5s infinite alternate}@keyframes pulse{to{opacity:.5}}
+.admin{display:grid;grid-template-columns:235px minmax(0,1fr);min-height:100vh}
+aside{background:var(--deep);color:white;padding:1.2rem}aside nav{display:grid;margin:1.5rem 0;gap:.25rem}aside a{padding:.7rem;border-radius:.6rem}aside a.active,aside a:hover{background:#ffffff20;color:#ffdf98}
+.admin section{width:100%;padding:2rem 4%}
+@media(max-width:960px){
+.mobile{display:flex}header nav,aside nav{display:none}nav.open{display:grid}
+header nav.open{position:absolute;top:100%;left:0;right:0;background:white;padding:1.5rem;box-shadow:0 10px 20px #0002}
+.admin{display:block}aside{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center}aside nav{width:100%}
+}
+@media(max-width:680px){
+.hero{grid-template-columns:1fr;gap:1.5rem}.arch{width:72%;margin:auto}.brand{font-size:1.05rem}
+.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats strong{font-size:1.15rem}
+.filters label{flex:1 1 130px}.table thead{display:none}.table tr{display:block;padding:.6rem;border-bottom:1px solid #ddd}
+.table td{display:flex;justify-content:space-between;gap:1rem;padding:.4rem;border:0;overflow-wrap:anywhere}.table td:before{content:attr(data-label);font-weight:600}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{aside,button,.filters,.mobile,.no-print{display:none!important}.admin{display:block}.panel,.table{box-shadow:none;break-inside:avoid}body{background:white}.printing *{visibility:hidden}.printing .receipt,.printing .receipt *{visibility:visible}.printing .receipt{position:absolute;top:0;left:0;width:100%}}

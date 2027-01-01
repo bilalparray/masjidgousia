@@ -1,0 +1,63 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {current,next,today} from './ledger.ts'
+
+test('Replica set authentication, privacy, reconciliation and financial lifecycle',{skip:!process.env.TEST_MONGODB_URI},async t=>{
+  const mongoose=(await import('mongoose')).default
+  const bcrypt=(await import('bcrypt')).default
+  process.env.JWT_SECRET=randomUUID()+randomUUID()
+  process.env.FRONTEND_URL='http://localhost:5173'
+  const {default:app}=await import('./app.ts')
+  const {Admin,Family,MonthlyContribution,Settings}=await import('./models.ts')
+  await mongoose.connect(process.env.TEST_MONGODB_URI!,{dbName:'test_'+randomUUID()})
+  const server=app.listen(0,'127.0.0.1')
+  t.after(async()=>{server.close();await mongoose.connection.dropDatabase();await mongoose.disconnect()})
+  await Promise.all(Object.values(mongoose.models).map(model=>model.init()))
+  await Settings.create({_id:'site',enabled:true,amounts:true,names:false,rates:[{month:'2000-01',amount:20000}]})
+  const password=randomUUID()
+  const email='test@example.org'
+  await Admin.create({email,hash:await bcrypt.hash(password,12)})
+  await new Promise<void>(resolve=>server.once('listening',resolve))
+  const address=server.address()
+  assert.ok(address&&typeof address!=='string')
+  const baseUrl='http://127.0.0.1:'+address.port+'/api/v1'
+  let token=''
+  async function request(path:string,data?:object,status=200){
+    const response=await fetch(baseUrl+path,{
+      method:data?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:data?JSON.stringify(data):undefined
+    })
+    assert.equal(response.status,status,path)
+    return response.json()
+  }
+  await request('/families',undefined,401)
+  await request('/public/contributions',{},401)
+  await request('/auth/login',{email,password:'bad'},401)
+  token=(await request('/auth/login',{email,password})).token
+  const month=current()
+  const family={head:'Private name',phone:'secret',name:'Hidden',joined:month,consent:true}
+  const {id}=await request('/families',family,201)
+  await assert.rejects(Family.create({...family,id}),{code:11000})
+  const publicData=await request('/public/contributions')
+  assert.deepEqual(publicData.items,[{id,status:'Unpaid',amount:20000,paid:0,pending:20000}])
+  assert.equal(await MonthlyContribution.countDocuments(),0)
+  await request('/contributions/reconcile',{})
+  await request('/contributions/reconcile',{})
+  assert.equal(await MonthlyContribution.countDocuments(),1)
+  const payment={family:id,amount:30000,date:today(),months:[month],method:'Cash',key:randomUUID()}
+  const plan=await request('/payments/preview',payment)
+  assert.equal(plan.credit,10000)
+  const body={...payment,preview:plan.preview}
+  const saved=await request('/payments',body)
+  assert.deepEqual(await request('/payments',body),saved)
+  assert.equal((await request('/dashboard')).totals.collected,20000)
+  await request('/payments/'+saved.receipt+'/reverse',{reason:'Entry error'})
+  assert.equal((await request('/dashboard')).totals.pending,20000)
+  const advance={...payment,key:randomUUID(),months:[month,next(month)]}
+  const preview=await request('/payments/preview',advance)
+  await request('/payments',{...advance,preview:preview.preview})
+  assert.equal((await request('/public/contributions?month='+next(month))).items[0].status,'Partial')
+  await request('/auth/logout',{})
+  await request('/auth/me',undefined,401)
+})

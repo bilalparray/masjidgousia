@@ -1,4 +1,4 @@
-# Gausia Masjid Shareef
+# Gousia Masjid Shareef
 
 React and Vite public site and administration panel, Express API and MongoDB ledger. Payments are collected externally. The application records receipts and allocations.
 
@@ -26,7 +26,7 @@ The default tests run with Node's built-in TypeScript stripping. For the integra
 
 ## First administrator
 
-Set ADMIN_EMAIL and ADMIN_PASSWORD temporarily in backend/.env. Use a password manager to generate a unique password of 12–72 UTF-8 bytes. Keep the file private. Run from the workspace root after the build:
+Set ADMIN_EMAIL and ADMIN_PASSWORD temporarily in backend/.env. Use a password manager to generate a unique password of at least 8 characters and at most 72 UTF-8 bytes. Keep the file private. Run from the workspace root after the build:
 
 ```powershell
 npm run admin -w backend
@@ -41,7 +41,7 @@ npm run dev -w backend
 npm run dev -w frontend
 ```
 
-Rebuild the backend after source edits. Open http://localhost:5173/#/login. The public dashboard is at /#/contributions. Configure the Masjid details, HTTPS image, contact information and privacy settings before publishing.
+Rebuild the backend after source edits. Open http://localhost:5173/login. The public dashboard is at /contributions and the admin panel is at /admin. Vite forwards /api and /health to the local backend on port 10000. GitHub Pages uses hash routes. Configure the Masjid details, HTTPS image, contact information and privacy settings before publishing.
 
 ## Ledger and operations
 

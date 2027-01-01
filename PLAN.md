@@ -1,0 +1,3 @@
+Build the workspace and design tokens, then authentication, family records, ledger, public pages, administration, reports, security tests, deployment and verification.
+
+Admin sessions use short-lived bearer tokens held in memory. MongoDB transactions serialize changes per family. Monthly snapshots use integer paise and Kolkata YYYY-MM keys. A joining month is inclusive and the first inactive month is exclusive. Public reads project missing obligations without writing. Payments and allocations are immutable. Reversals exclude the original allocations. Excess stays as receipt credit. Rate changes start in a future month. Public fields require explicit projection and name consent. Static hosting uses hash routes and a relative asset base.

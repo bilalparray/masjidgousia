@@ -1,0 +1,29 @@
+{
+  "name": "backend",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "test": "node --test src/*.test.ts",
+    "start": "node dist/server.js",
+    "admin": "node --env-file=.env dist/admin.js",
+    "reset-admin": "node --env-file=.env dist/admin.js --reset",
+    "dev": "node --env-file=.env --watch dist/server.js"
+  },
+  "dependencies": {
+    "express": "^5.0.0",
+    "mongoose": "^9.0.0",
+    "bcrypt": "^6.0.0",
+    "jsonwebtoken": "^9.0.0",
+    "zod": "^4.0.0",
+    "helmet": "^8.0.0",
+    "cors": "^2.0.0",
+    "express-rate-limit": "^8.0.0",
+    "csv-parse": "^6.0.0",
+    "@types/express": "^5.0.0",
+    "@types/bcrypt": "^6.0.0",
+    "@types/jsonwebtoken": "^9.0.0",
+    "@types/cors": "^2.0.0"
+  }
+}
