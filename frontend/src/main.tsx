@@ -7,11 +7,12 @@ import {zodResolver} from '@hookform/resolvers/zod'
 import {z} from 'zod'
 import {Toaster} from 'sonner'
 import {Menu,MoonStar,ArrowRight,Eye,EyeOff,Mail,LockKeyhole,X,Search,Users,Wallet,CheckCircle2,Clock,ChartPie,HeartHandshake,BookOpen} from 'lucide-react'
-import {api,session,logged,useData,useSearch,Loading,Rows,Pager,Money,type Site,type Row,type Page,type Totals} from './shared'
+import {api,base,session,logged,useData,useSearch,Loading,Rows,Pager,Money,type Site,type Row,type Page,type Totals} from './shared'
 import './style.css'
 import './admin.css'
 const Admin=lazy(()=>import('./admin'))
 const masjid='Gousia Masjid Shareef'
+const staticSite:Site={name:masjid,description:'',address:'',contact:'',branding:'',image:'',currency:'INR',enabled:true,amounts:false,names:false,current:'',rates:[]}
 const monthName=(month:string)=>new Date(month+'-01T00:00:00Z').toLocaleDateString('en-IN',{month:'long',year:'numeric',timeZone:'UTC'})
 const schema=z.object({email:z.string().trim().pipe(z.email()),password:z.string().min(1)})
 function Login(){
@@ -66,12 +67,13 @@ function About(){
     </div>
   </section>
 }
-function Contributions({site,home=false}:{site:Site;home?:boolean}){
-  const [month,setMonth]=useState(site.current)
+function Contributions({site,home=false,retry}:{site:Site;home?:boolean;retry?:()=>void}){
+  const [selection,setMonth]=useState('')
+  const month=selection||site.current
   const [status,setStatus]=useState('')
   const [page,setPage]=useState(1)
   const search=useSearch()
-  const result=useData<Page<Row>&{totals:Totals}>('/public/contributions?'+new URLSearchParams({month,page:String(page),q:search.q,...(status?{status}:{})}))
+  const result=useData<Page<Row>&{totals:Totals}>('/public/contributions?'+new URLSearchParams({month,page:String(page),q:search.q,...(status?{status}:{})}),!!month&&site.enabled)
   if(!site.enabled&&!home)return <section>Contribution records are currently unavailable.</section>
   const totals=result.data?.totals
   const Heading=home?'h2':'h1'
@@ -83,7 +85,11 @@ function Contributions({site,home=false}:{site:Site;home?:boolean}){
     </div></div>
     <div className="arch"><img src={import.meta.env.BASE_URL+'mosque.jpg'} alt="Watercolor illustration of a mosque" fetchPriority="high"/></div>
   </div>}
-  {site.enabled&&<section id="payments" className="ledger-page simple-list"><div className="section-heading"><div><small>Monthly contributions</small><Heading>{monthName(month)}</Heading></div>
+  {site.enabled&&!month&&<section id="payments" className="ledger-page simple-list"><Heading>Family payments</Heading>
+    <p role="status">{retry?'Payment records are temporarily unavailable.':base?'Connecting to the payment service…':'Payment records will be available when the service is connected.'}</p>
+    {retry&&<button onClick={retry}>Retry</button>}
+  </section>}
+  {site.enabled&&month&&<section id="payments" className="ledger-page simple-list"><div className="section-heading"><div><small>Monthly contributions</small><Heading>{monthName(month)}</Heading></div>
     <label>Contribution month<input type="month" min="2000-01" max="2099-12" value={month} onChange={e=>{setMonth(e.target.value||site.current);setPage(1)}}/></label></div>
     {totals&&<div className="payment-summary">
       {site.amounts&&<div className="received"><Wallet size={22}/><small>Total received</small><strong>{Money(totals.received,site.currency)}</strong></div>}
@@ -101,24 +107,25 @@ function Contributions({site,home=false}:{site:Site;home?:boolean}){
 function App(){
   const {pathname}=useLocation()
   const [open,set]=useState(false)
-  const result=useData<Site>('/public/settings')
-  const site=result.data
+  const result=useData<Site>('/public/settings',!!base)
+  const site=result.data??staticSite
   useEffect(()=>{
     set(false)
     document.querySelector('meta[name=robots]')?.setAttribute('content',/^\/(admin|login)/.test(pathname)?'noindex,nofollow':'index,follow')
-    if(site){
-      document.title=site.name
-      requestAnimationFrame(()=>{const target=document.getElementById(pathname.slice(1));if(target)target.scrollIntoView();else window.scrollTo(0,0)})
-    }
-  },[pathname,site])
-  if(!site)return <Loading error={result.error} retry={result.refetch}/>
+    document.title=masjid
+      requestAnimationFrame(()=>{
+        const target=document.getElementById(pathname.slice(1))
+        if(target)target.scrollIntoView()
+        else document.querySelector('.public-site')?.scrollTo(0,0)
+      })
+  },[pathname])
   if(pathname.startsWith('/admin')||pathname==='/login')return <AdminAccess key={pathname==='/login'?'login':'admin'} site={site} login={pathname==='/login'}/>
   const links=['Home',...(site.enabled?['Payments']:[]),'About','Admin Login'].map(n=>{
     const path=n==='Home'?'/':n==='Admin Login'?'/login':'/'+n.toLowerCase()
     return <Link key={n} to={path} aria-current={pathname===path?'page':undefined} onClick={()=>set(false)}>{n}</Link>
   })
   return <div className="public-site"><header onKeyDown={e=>{if(e.key==='Escape')set(false)}}><Link className="brand" to="/"><MoonStar/>{masjid}</Link><button className="mobile" aria-label="Navigation" aria-expanded={open} onClick={()=>set(!open)}>{open?<X/>:<Menu/>}</button><nav className={open?'open':''}>{links}</nav></header>
-  <main><Routes><Route path="/contributions" element={<Contributions site={site}/>}/><Route path="*" element={<Contributions site={site} home/>}/></Routes></main>
+  <main><Routes><Route path="/contributions" element={<Contributions site={site} retry={result.error?result.refetch:undefined}/>}/><Route path="*" element={<Contributions site={site} home retry={result.error?result.refetch:undefined}/>}/></Routes></main>
   <footer className="site-footer">
     {pathname!=='/login'&&<div className="footer-info">
       <div><h3><MoonStar size={24}/>{masjid}</h3>

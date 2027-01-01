@@ -195,8 +195,8 @@ footer nav{align-self:start;margin:0}
 .simple-list .ledger-controls{margin-top:1rem}
 .simple-list .table{box-shadow:none}
 html,body,#root,.public-site{margin:0;padding:0;min-height:0}
-html:has(.public-site){background:#093e35}
-.public-site{display:grid;grid-template-rows:auto 1fr auto;min-height:100dvh;background:#093e35}
+html:has(.public-site),body:has(.public-site){height:100%;overflow:hidden;background:#093e35}
+.public-site{display:grid;grid-template-rows:auto 1fr auto;height:100dvh;overflow-y:auto;overscroll-behavior-y:none;background:#093e35}
 .public-site main{min-width:0;background:var(--paper)}
 .payment-home{padding-block:clamp(40px,6vw,88px)}
 .payment-home .arch{aspect-ratio:1.5;max-height:none;border:3px solid #f6d598;border-radius:30px}

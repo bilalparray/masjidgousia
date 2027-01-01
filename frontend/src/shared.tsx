@@ -4,7 +4,7 @@ import {toast} from 'sonner'
 import * as Dialog from '@radix-ui/react-dialog'
 import {ChevronLeft,ChevronRight} from 'lucide-react'
 import {Button} from './components/ui/button'
-export const base=import.meta.env.DEV?'/api/v1':import.meta.env.VITE_API_BASE_URL||'/api/v1'
+export const base=import.meta.env.DEV?'/api/v1':import.meta.env.VITE_API_BASE_URL?.trim()||''
 export function returnToLogin(){
   location.replace(import.meta.env.DEV?'/login':'#/login')
 }
@@ -12,6 +12,7 @@ let token=''
 export function session(value:string){token=value}
 export const logged=()=>!!token
 export async function api<T=unknown>(path:string,data?:unknown,method='POST'):Promise<T>{
+  if(!base)throw Error('The payment service is not configured yet.')
   const res=await fetch(base+path,{credentials:'include',method:data?method:'GET',headers:{
     ...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})
   },body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(90000)})
