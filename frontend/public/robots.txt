@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://masjidgousia.onrender.com/sitemap.xml

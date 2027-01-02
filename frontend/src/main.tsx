@@ -81,8 +81,8 @@ function Contributions({site,home=false,retry}:{site:Site;home?:boolean;retry?:(
   if(!site.enabled&&!home)return <section>Contribution records are currently unavailable.</section>
   const totals=result.data?.totals
   const Heading=home?'h2':'h1'
-  return <>{home&&<div className="hero payment-home" id="home"><div className="hero-copy"><small>{masjid}</small>
-    <h1>Together, we build a <em>stronger community</em></h1><p>Every family helps care for our Masjid. Explore the monthly collection and check your family’s contribution.</p>
+  return <>{home&&<div className="hero payment-home" id="home"><div className="hero-copy"><small>Our community</small>
+    <h1>Gousia Masjid <em>Shareef</em></h1><p>Check today’s Azaan and Jamaat times, find the next prayer and see your family’s monthly contribution status.</p>
     <div className="flex flex-wrap gap-3">
       {site.enabled&&<Link className="button gold" to="/payments">View payments <ArrowRight size={18}/></Link>}
       <Link className="button secondary" to="/about">About our Masjid</Link>
@@ -117,7 +117,7 @@ function App(){
   useEffect(()=>{
     set(false)
     document.querySelector('meta[name=robots]')?.setAttribute('content',/^\/(admin|login)/.test(pathname)?'noindex,nofollow':'index,follow')
-    document.title=masjid
+    document.title=pathname==='/login'?'Admin Login | '+masjid:pathname.startsWith('/admin')?'Admin | '+masjid:masjid+' | Nimaz Timings & Family Contributions'
       requestAnimationFrame(()=>{
         const target=document.getElementById(pathname.slice(1))
         if(target)target.scrollIntoView()

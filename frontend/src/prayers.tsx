@@ -20,7 +20,7 @@ export function PublicPrayers(){
   const result=useData<{day:string;prayers:Prayer[];next:(Prayer&{tomorrow:boolean})|null}>('/public/prayers',!!base,60000)
   const next=result.data?.next
   return <section id="nimaz" className="prayer-section">
-    <div className="prayer-heading"><Clock size={25}/><h2>Nimaz timings</h2></div>
+    <div className="prayer-heading"><Clock size={25}/><h2>Gousia Masjid Nimaz timings</h2></div>
     {!base?<p>Timings will be available once the service is connected.</p>:!result.data?
       <Loading error={result.error} retry={result.refetch}/>:<>
       <p>{dateLabel(result.data.day)} · Asia/Kolkata</p>
