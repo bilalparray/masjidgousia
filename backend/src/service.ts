@@ -14,10 +14,13 @@ export class Failure extends Error{
 export async function audit(session:ClientSession,actor:string,action:string,target:string,reason=''){
   await AuditLog.create([{actor,action,target,reason}],{session})
 }
+export function familyId(head:string,phone:string){
+  return (head+phone).replace(/\s/g,'')
+}
 export async function addFamily(data:z.infer<typeof family>,actor:string,session:ClientSession){
   const counter=await Counter.findOneAndUpdate({_id:'family'},{$inc:{value:1}},{upsert:true,new:true,session}).orFail()
   const publicId='GM-'+String(counter.value).padStart(4,'0')
-  const id=data.phone?(data.head+data.phone).replace(/\s/g,''):publicId
+  const id=data.phone?familyId(data.head,data.phone):publicId
   await Family.create([{...data,id,publicId}],{session})
   await audit(session,actor,'Family created',id)
   return id

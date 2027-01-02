@@ -38,7 +38,46 @@ function Settings(){
       run(async()=>{await api('/auth/change-password',data);session('');returnToLogin()})
     }}><h3>Change password</h3>{input('Current password','old','','password',true)}{input('New password (8+ characters, max 72 bytes)','password','','password',true)}<button disabled={busy}>Change password</button></form></>
 }
-type Member=Row&{id:string;phone:string;publicId:string}
+type Member=Row&{id:string;phone:string;publicId:string;protected:boolean;inactive?:string}
+function FamilyActions({member:f}:{member:Member}){
+  const [open,setOpen]=useState(false)
+  const {busy,run}=useAction()
+  const path='/families/'+encodeURIComponent(f.id)
+  return <div className="family-actions">
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger asChild><button className="secondary" disabled={busy}>Edit</button></Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-black/40 z-40"/>
+        <Dialog.Content className="panel payment-dialog">
+          <Dialog.Title>Edit family</Dialog.Title>
+          <Dialog.Description>Update the family head’s name and phone number.</Dialog.Description>
+          <form onSubmit={e=>{
+            const data=fields(e)
+            run(async()=>{
+              await api(path+'/contact',data,'PATCH')
+              setOpen(false)
+              toast.success('Family updated')
+            })
+          }}>
+            {input('Head of family','head',f.head,'text',true)}
+            {input('Phone number','phone',f.phone,'tel',true)}
+            <div className="flex gap-2"><Dialog.Close asChild><button type="button" className="secondary">Cancel</button></Dialog.Close>
+              <button disabled={busy}>Save changes</button></div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+    {f.inactive?<small>Inactive from {f.inactive}</small>:!busy&&<Confirm title={f.protected?'Archive':'Delete'} confirm={()=>run(async()=>{
+      if(f.protected){
+        const result=await api<{inactive:string}>(path+'/archive',{})
+        toast.success('Family inactive from '+result.inactive)
+      }else{
+        await api(path,{},'DELETE')
+        toast.success('Family deleted')
+      }
+    })}>{f.protected?'Archive '+f.head+' after the current month or last saved obligation, whichever is later? Payment history will be kept.':'Permanently delete '+f.head+' and their unpaid obligations?'}</Confirm>}
+  </div>
+}
 type Plan={preview:string;credit:number;allocations:{month:string;amount:number;complete:boolean}[]}
 function paymentFor(family:string,amount:number,months:string[]){
   return {family,amount,months,date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata'}).format(new Date()),method:'Other',key:crypto.randomUUID()}
@@ -138,7 +177,7 @@ function MonthlyList({site}:{site:Site}){
       {result.data?<div className="member-list">
         <table aria-label="Monthly family payments"><thead><tr><th>Family</th><th>Monthly amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         {filtered.map(f=><tr key={f.id}>
-          <td className="member-info"><strong>{f.head}</strong><small>{f.publicId}</small></td>
+          <td className="member-info"><strong>{f.head}</strong><small>{f.publicId}</small><FamilyActions member={f}/></td>
           <td className="member-amount"><b>{Money(f.amount,site.currency)}</b>{f.status==='Partial'&&<small>{Money(f.pending,site.currency)} left</small>}</td>
           <td><span className={f.status}>{f.status}</span></td>
           <td><div className="row-action">

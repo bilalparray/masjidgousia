@@ -26,9 +26,9 @@ test('Replica set authentication, privacy, reconciliation and financial lifecycl
   assert.ok(address&&typeof address!=='string')
   const baseUrl='http://127.0.0.1:'+address.port+'/api/v1'
   let token=''
-  async function request(path:string,data?:object,status=200){
+  async function request(path:string,data?:object,status=200,method=data?'POST':'GET'){
     const response=await fetch(baseUrl+path,{
-      method:data?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
       body:data?JSON.stringify(data):undefined
     })
     assert.equal(response.status,status,path)
@@ -64,6 +64,16 @@ test('Replica set authentication, privacy, reconciliation and financial lifecycl
   const preview=await request('/payments/preview',advance)
   await request('/payments',{...advance,preview:preview.preview})
   assert.equal((await request('/public/contributions?month='+next(month))).items[0].status,'Partial')
+  const temporary=await request('/families',{head:'Test Family',phone:'1234567890'},201)
+  await request('/families/'+temporary.id+'/contact',family,409,'PATCH')
+  await request('/families/'+temporary.id,undefined,200,'DELETE')
+  await request('/families/'+id,undefined,409,'DELETE')
+  const edited=await request('/families/'+id+'/contact',{head:'Updated name',phone:'1234567890'},200,'PATCH')
+  assert.equal(edited.id,'Updatedname1234567890')
+  assert.equal((await request('/families/'+edited.id)).history.length,2)
+  const archived=await request('/families/'+edited.id+'/archive',{})
+  assert.equal(archived.inactive,next(next(month)))
+  assert.equal((await request('/public/contributions?month='+archived.inactive)).total,0)
   await request('/auth/logout',{})
   await request('/auth/me',undefined,401)
 })

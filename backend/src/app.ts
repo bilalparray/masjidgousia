@@ -9,7 +9,7 @@ import {z} from 'zod'
 import {parse} from 'csv-parse/sync'
 import {Admin,Family,Settings,AuditLog,Announcement,MonthlyContribution,PaymentAllocation,Payment} from './models.ts'
 import {current,today,next,summary,balances,obligations,type Rate} from './ledger.ts'
-import {addFamily,audit,Failure,ledger,lock,pay,reverse,stats} from './service.ts'
+import {addFamily,audit,Failure,ledger,lock,pay,reverse,stats,familyId} from './service.ts'
 import * as v from './validation.ts'
 
 const app=express()
@@ -18,7 +18,7 @@ const secret=process.env.JWT_SECRET||''
 const origin=process.env.FRONTEND_URL
 if(secret.length<32||!origin||new URL(origin).origin!==origin) throw Error('Invalid JWT_SECRET or FRONTEND_URL')
 app.set('trust proxy',1)
-app.use(helmet(),cors({origin,credentials:true,methods:['GET','POST','PATCH'],allowedHeaders:['Content-Type','Authorization']}))
+app.use(helmet(),cors({origin,credentials:true,methods:['GET','POST','PATCH','DELETE'],allowedHeaders:['Content-Type','Authorization']}))
 app.use(rateLimit({windowMs:60000,limit:180,standardHeaders:true,legacyHeaders:false,message:{error:'Too many requests'}}))
 app.use(express.json({limit:'128kb'}))
 app.get('/health',(_,res)=>res.status(mongoose.connection.readyState===1?200:503).json({ready:mongoose.connection.readyState===1}))
@@ -164,6 +164,48 @@ api.post('/families/:id/rate',async(req,res)=>{
   })
   res.json({ok:true})
 })
+api.patch('/families/:id/contact',async(req,res)=>{
+  const {head,phone}=v.newFamily.parse(req.body)
+  const id=await mongoose.connection.transaction(async session=>{
+    const f=await lock(v.id.parse(req.params.id),session)
+    f.head=head
+    f.phone=phone
+    f.id=familyId(head,phone)
+    await f.save({session})
+    await audit(session,res.locals.actor,'Family edited',f.publicId??f.id)
+    return f.id
+  })
+  res.json({id})
+})
+api.delete('/families/:id',async(req,res)=>{
+  const id=v.id.parse(req.params.id)
+  await mongoose.connection.transaction(async session=>{
+    const f=await lock(id,session)
+    const filter={family:f._id}
+    if(await Payment.exists(filter).session(session)||await PaymentAllocation.exists(filter).session(session))
+      throw new Failure('This family has payment history. Archive it instead.')
+    if(await MonthlyContribution.exists({...filter,exemption:{$exists:true}}).session(session))
+      throw new Failure('This family has exemptions. Archive it instead.')
+    await MonthlyContribution.deleteMany(filter,{session})
+    await Family.deleteOne({_id:f._id},{session})
+    await audit(session,res.locals.actor,'Family deleted',f.publicId??id)
+  })
+  res.json({ok:true})
+})
+api.post('/families/:id/archive',async(req,res)=>{
+  const inactive=await mongoose.connection.transaction(async session=>{
+    const f=await lock(v.id.parse(req.params.id),session)
+    if(f.inactive)return f.inactive
+    const last=await MonthlyContribution.findOne({family:f._id}).sort({month:-1}).session(session)
+    const through=last&&last.month>current()?last.month:current()
+    if(through==='2099-12')throw new Failure('Cannot archive beyond the supported calendar')
+    f.inactive=next(through)
+    await f.save({session})
+    await audit(session,res.locals.actor,'Family archived',f.publicId??f.id!,f.inactive)
+    return f.inactive
+  })
+  res.json({inactive})
+})
 api.patch('/families/:id',async(req,res)=>{
   const data=v.family.parse(req.body)
   await mongoose.connection.transaction(async s=>{
@@ -213,10 +255,13 @@ api.post(['/payments','/payments/preview'],async(req,res)=>{
 })
 api.get('/monthly',async(req,res)=>{
   const month=getMonth(req)
-  const {records}=await read(month)
+  const {records,history}=await read(month)
+  const paidFamilies=new Set(history.map(p=>String(p.family)))
+  const exemptFamilies=new Set(await MonthlyContribution.distinct('family',{exemption:{$exists:true}}).then(ids=>ids.map(String)))
   const items=records.flatMap(f=>{
     const row=f.rows.find(r=>r.month===month)
-    return row?[{id:f.id,head:f.head,publicId:f.phone||f.publicId||f.id,phone:f.phone,...row}]:[]
+    return row?[{id:f.id,head:f.head,publicId:f.phone||f.publicId||f.id,phone:f.phone,inactive:f.inactive,
+      protected:paidFamilies.has(String(f._id))||exemptFamilies.has(String(f._id)),...row}]:[]
   })
   const q=query(req).replace(/\s/g,'')
   const status=z.enum(['All','Paid','Pending']).default('All').parse(req.query.status)

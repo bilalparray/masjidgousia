@@ -62,6 +62,8 @@ The reset command verifies the stored password and tests login through localhost
 4. For a custom amount, select **Record payment**, enter the amount and choose **Calculate months**. Review the allocation and confirm. At ₹200 per month, ₹1,200 covers six full months when there are no partial balances or rate changes.
 5. Use **Settings** to update the default rate from a future month, control public amounts and dashboard availability, or change your password.
 
+Use **Edit** on a family row to change the head's name or phone number. This updates the private ID and retains linked payments. **Delete** permanently removes a family without payments or exemptions after confirmation. For families with history, **Archive** ends obligations after the current month or the last saved month, whichever is later.
+
 Automatic allocation starts with the oldest eligible unpaid balance and continues up to 120 months ahead. Excess stays as unapplied credit. The API stores money in integer paise, so 20000 represents ₹200. Monthly amounts already saved remain fixed. The public total received is based on payment dates, including advances. Individual statuses reflect allocations for the selected month.
 
 The public table displays full family head names. Search uses names only. An administrator can view phone numbers. Private family IDs combine the name and phone without whitespace and must stay out of public responses.

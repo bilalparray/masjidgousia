@@ -38,6 +38,9 @@
 .member-list tr:hover{background:#fcfdfc}
 .member-list small{display:block;color:var(--muted);margin-top:4px;font-weight:400}
 .member-info strong,.member-info small{overflow-wrap:anywhere}
+.family-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.family-actions button{font-size:.83rem;padding:6px 12px;background:transparent;border:0;color:var(--green)}
+.family-actions button:nth-child(2){color:#a02835}
 .member-amount{font-variant-numeric:tabular-nums}
 .row-action{justify-content:flex-end;flex-wrap:wrap}
 .row-action button{font-size:.87rem;padding:10px 14px}
