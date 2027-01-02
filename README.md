@@ -146,6 +146,8 @@ Render free services sleep after 15 minutes of inactivity. Cold starts can take 
 
 ## GitHub Pages
 
+To serve both the Render static site and GitHub Pages, set the Render **backend** environment variable to `FRONTEND_URL=https://masjidgousia.onrender.com,https://bilalparray.github.io`. Use exact origins without paths or trailing slashes. Set the GitHub Actions variable `VITE_API_BASE_URL` to the same API URL used by the Render static site, including `/api/v1`. Redeploy the backend and rerun the frontend workflow.
+
 1. Open [Pages settings](https://github.com/bilalparray/masjidgousia/settings/pages) and select **GitHub Actions** as the source. GitHub Free requires a public repository for Pages.
 2. Push to main or run **Verify and deploy** from [Actions](https://github.com/bilalparray/masjidgousia/actions). The workflow checks frontend types and builds before deploying frontend/dist. **Verify backend** runs lint and database tests independently.
 3. Open [the homepage](https://bilalparray.github.io/masjidgousia/). The static site can deploy before the backend. Until the API is configured, payment records and login are unavailable.

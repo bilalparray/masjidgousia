@@ -16,10 +16,12 @@ import {PrayerSchedule,schedule,scheduleFor,publicTimings} from './prayers.ts'
 const app=express()
 const api=express.Router()
 const secret=process.env.JWT_SECRET||''
-const origin=process.env.FRONTEND_URL
-if(secret.length<32||!origin||new URL(origin).origin!==origin) throw Error('Invalid JWT_SECRET or FRONTEND_URL')
+const origins=(process.env.FRONTEND_URL??'').split(',').map(value=>value.trim())
+if(secret.length<32||origins.some(value=>!/^https?:\/\//.test(value)||new URL(value).origin!==value))
+  throw Error('Invalid JWT_SECRET or FRONTEND_URL')
+const approvedOrigin=(req:Request)=>origins.includes(req.get('Origin')??'')
 app.set('trust proxy',1)
-app.use(helmet(),cors({origin,credentials:true,methods:['GET','POST','PATCH','DELETE'],allowedHeaders:['Content-Type','Authorization']}))
+app.use(helmet(),cors({origin:origins,credentials:true,methods:['GET','POST','PATCH','DELETE'],allowedHeaders:['Content-Type','Authorization']}))
 app.use(rateLimit({windowMs:60000,limit:180,standardHeaders:true,legacyHeaders:false,message:{error:'Too many requests'}}))
 app.use(express.json({limit:'128kb'}))
 app.get('/health',(_,res)=>res.status(mongoose.connection.readyState===1?200:503).json({ready:mongoose.connection.readyState===1}))
@@ -106,7 +108,7 @@ api.post('/auth/login',rateLimit({windowMs:900000,limit:8,message:{error:'Try ag
   if(!input.success||!admin||!valid||!validLength) throw new Failure('Invalid credentials',401)
   const token=jwt.sign({version:admin.version},secret,{subject:String(admin._id),expiresIn:'30m',algorithm:'HS256'})
   if(input.data.remember){
-    if(req.get('Origin')!==origin)throw new Failure('Unapproved sign-in origin',403)
+    if(!approvedOrigin(req))throw new Failure('Unapproved sign-in origin',403)
     const persistent=jwt.sign({version:admin.version,remember:true},secret,{subject:String(admin._id),expiresIn:'7d',algorithm:'HS256'})
     res.cookie(cookieName,persistent,{...cookieOptions,maxAge:7*86400000})
   }else res.clearCookie(cookieName,cookieOptions)
@@ -115,7 +117,7 @@ api.post('/auth/login',rateLimit({windowMs:900000,limit:8,message:{error:'Try ag
 api.use(async(req,res,next)=>{
   try{
     const bearer=req.get('Authorization')?.replace(/^Bearer /,'')
-    if(!bearer&&req.method!=='GET'&&req.get('Origin')!==origin)throw Error()
+    if(!bearer&&req.method!=='GET'&&!approvedOrigin(req))throw Error()
     const payload=jwt.verify(bearer||remembered(req)||'',secret,{algorithms:['HS256']})
     if(typeof payload==='string'||!payload.sub) throw Error()
     if(!bearer&&payload.remember!==true)throw Error()
