@@ -10,6 +10,7 @@ import {Menu,MoonStar,ArrowRight,Eye,EyeOff,Mail,LockKeyhole,X,Search,Users,Wall
 import {api,base,session,logged,useData,useSearch,Loading,Rows,Pager,Money,type Site,type Row,type Page,type Totals} from './shared'
 import './style.css'
 import './admin.css'
+import {PublicPrayers} from './prayers'
 const Admin=lazy(()=>import('./admin'))
 const masjid='Gousia Masjid Shareef'
 const staticSite:Site={name:masjid,description:'',address:'',contact:'',branding:'',image:'',currency:'INR',enabled:true,amounts:false,names:false,current:'',rates:[]}
@@ -73,7 +74,7 @@ function Contributions({site,home=false,retry}:{site:Site;home?:boolean;retry?:(
   const [status,setStatus]=useState('')
   const [page,setPage]=useState(1)
   const search=useSearch()
-  const result=useData<Page<Row>&{totals:Totals}>('/public/contributions?'+new URLSearchParams({month,page:String(page),q:search.q,...(status?{status}:{})}),!!month&&site.enabled)
+  const result=useData<Page<Row & {months:string[]}>&{totals:Totals}>('/public/contributions?'+new URLSearchParams({month,page:String(page),q:search.q,...(status?{status}:{})}),!!month&&site.enabled)
   if(!site.enabled&&!home)return <section>Contribution records are currently unavailable.</section>
   const totals=result.data?.totals
   const Heading=home?'h2':'h1'
@@ -85,6 +86,7 @@ function Contributions({site,home=false,retry}:{site:Site;home?:boolean;retry?:(
     </div></div>
     <div className="arch"><img src={import.meta.env.BASE_URL+'mosque.jpg'} alt="Watercolor illustration of a mosque" fetchPriority="high"/></div>
   </div>}
+  {home&&<PublicPrayers/>}
   {site.enabled&&!month&&<section id="payments" className="ledger-page simple-list"><Heading>Family payments</Heading>
     <p role="status">{retry?'Payment records are temporarily unavailable.':base?'Connecting to the payment service…':'Payment records will be available when the service is connected.'}</p>
     {retry&&<button onClick={retry}>Retry</button>}
@@ -101,7 +103,7 @@ function Contributions({site,home=false,retry}:{site:Site;home?:boolean;retry?:(
     <h3>Family payments</h3>
     <div className="ledger-controls"><label><Search size={19} aria-hidden="true"/><input aria-label="Search families" placeholder="Search by head of family name" value={search.search} onChange={e=>{search.set(e.target.value);setPage(1)}}/></label>
     <div className="status-tabs" aria-label="Payment status">{['','Paid','Partial','Unpaid','Exempt'].map(s=><button key={s} aria-pressed={status===s} onClick={()=>{setStatus(s);setPage(1)}}>{s||'All'}</button>)}</div></div>
-    {result.data?<><Rows rows={result.data.items} site={site}/><Pager page={result.data.page} pageSize={result.data.pageSize} total={result.data.total} set={setPage}/></>:<Loading error={result.error} retry={result.refetch}/>}</section>}
+    {result.data?<><Rows key={month+page+status+search.q} year={month.slice(0,4)} rows={result.data.items} site={site}/><Pager page={result.data.page} pageSize={result.data.pageSize} total={result.data.total} set={setPage}/></>:<Loading error={result.error} retry={result.refetch}/>}</section>}
     {home&&<About/>}</>
 }
 function App(){
@@ -120,8 +122,8 @@ function App(){
       })
   },[pathname])
   if(pathname.startsWith('/admin')||pathname==='/login')return <AdminAccess key={pathname==='/login'?'login':'admin'} site={site} login={pathname==='/login'}/>
-  const links=['Home',...(site.enabled?['Payments']:[]),'About','Admin Login'].map(n=>{
-    const path=n==='Home'?'/':n==='Admin Login'?'/login':'/'+n.toLowerCase()
+  const links=['Home','Nimaz Timings',...(site.enabled?['Payments']:[]),'About','Admin Login'].map(n=>{
+    const path=n==='Home'?'/':n==='Admin Login'?'/login':n==='Nimaz Timings'?'/nimaz':'/'+n.toLowerCase()
     return <Link key={n} to={path} aria-current={pathname===path?'page':undefined} onClick={()=>set(false)}>{n}</Link>
   })
   return <div className="public-site"><header onKeyDown={e=>{if(e.key==='Escape')set(false)}}><Link className="brand" to="/"><MoonStar/>{masjid}</Link><button className="mobile" aria-label="Navigation" aria-expanded={open} onClick={()=>set(!open)}>{open?<X/>:<Menu/>}</button><nav className={open?'open':''}>{links}</nav></header>

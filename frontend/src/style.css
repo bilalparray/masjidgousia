@@ -228,6 +228,16 @@ html:has(.public-site),body:has(.public-site){height:100%;overflow:hidden;backgr
 .ledger-page table{table-layout:fixed}
 .ledger-page td,.ledger-page th{overflow-wrap:anywhere}
 .ledger-page th:first-child{width:34%}
+.status-toggle{padding:8px 12px;border-radius:22px;font-size:.85rem;gap:6px}
+.status-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.ledger-page .month-detail td{display:block;background:#f7faf8}
+.ledger-page .month-detail td:before{display:none}
+.month-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
+.month-chips>div{display:grid;justify-items:center;padding:10px 4px;border-radius:12px;text-align:center}
+.month-chips small{font-size:.78rem}
+.month-chips .inactive{background:#e8edee;color:#526269}
+@media(min-width:681px){.ledger-page .month-detail td{display:table-cell}}
+@media(max-width:680px){.month-chips{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .table-pager,.table-pager>div{display:flex;align-items:center;gap:12px}
 .table-pager{justify-content:space-between;padding:14px 20px;flex-wrap:wrap;color:var(--muted);font-size:.9rem}
 .member-list .table-pager{border-top:1px solid var(--line)}

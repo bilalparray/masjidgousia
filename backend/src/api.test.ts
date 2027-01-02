@@ -44,7 +44,10 @@ test('Replica set authentication, privacy, reconciliation and financial lifecycl
   assert.equal(id,'Privatename9876543210')
   await assert.rejects(Family.create({...family,id}),{code:11000})
   const publicData=await request('/public/contributions')
-  assert.deepEqual(publicData.items,[{head:'Private name',status:'Unpaid',amount:20000,paid:0,pending:20000}])
+  const {months,...publicRow}=publicData.items[0]
+  assert.deepEqual(publicRow,{head:'Private name',status:'Unpaid',amount:20000,paid:0,pending:20000})
+  assert.equal(months.length,12)
+  assert.equal(months[Number(month.slice(5))-1],'Unpaid')
   assert.equal((await request('/public/contributions?q=98765')).total,0)
   assert.equal((await request('/monthly')).items[0].phone,'9876543210')
   assert.equal(await MonthlyContribution.countDocuments(),0)

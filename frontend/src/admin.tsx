@@ -4,6 +4,7 @@ import {useQueryClient} from '@tanstack/react-query'
 import {MoonStar,LogOut,UserPlus,Settings as SettingsIcon,Search,X,ChevronLeft,ChevronRight,CalendarDays,Wallet} from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {toast} from 'sonner'
+import {PrayerEditor} from './prayers'
 import {api,session,returnToLogin,useData,useAction,useSearch,Loading,Money,Confirm,Pager,type Page,type Site,type Row} from './shared'
 function fields(e:FormEvent<HTMLFormElement>){
   e.preventDefault()
@@ -196,12 +197,14 @@ export default function Admin({site}:{site:Site}){
   const client=useQueryClient()
   const navigate=useNavigate()
   const settings=useLocation().pathname.endsWith('/settings')
+  const prayers=useLocation().pathname.endsWith('/nimaz')
   return <div className="simple-admin"><header>
     <Link className="brand" to="/"><MoonStar/>{site.name}</Link>
     <div className="admin-nav">
-      <button aria-current={!settings?'page':undefined} onClick={()=>navigate('/admin')}><Wallet size={18}/>Payments</button>
+      <button aria-current={!settings&&!prayers?'page':undefined} onClick={()=>navigate('/admin')}><Wallet size={18}/>Payments</button>
+      <button aria-current={prayers?'page':undefined} onClick={()=>navigate('/admin/nimaz')}><CalendarDays size={18}/>Nimaz timings</button>
       <button aria-current={settings?'page':undefined} onClick={()=>navigate('/admin/settings')}><SettingsIcon size={18}/>Settings</button>
       <button onClick={async()=>{try{await api('/auth/logout',{})}finally{session('');client.clear();returnToLogin()}}}><LogOut size={18}/>Logout</button>
     </div>
-  </header><section>{settings?<><h1>Settings</h1><Settings/></>:<MonthlyList site={site}/>}</section></div>
+  </header><section>{prayers?<PrayerEditor/>:settings?<><h1>Settings</h1><Settings/></>:<MonthlyList site={site}/>}</section></div>
 }

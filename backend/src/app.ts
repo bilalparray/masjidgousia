@@ -11,6 +11,7 @@ import {Admin,Family,Settings,AuditLog,Announcement,MonthlyContribution,PaymentA
 import {current,today,next,summary,balances,obligations,type Rate} from './ledger.ts'
 import {addFamily,audit,Failure,ledger,lock,pay,reverse,stats,familyId} from './service.ts'
 import * as v from './validation.ts'
+import {PrayerSchedule,schedule,scheduleFor,publicTimings} from './prayers.ts'
 
 const app=express()
 const api=express.Router()
@@ -32,6 +33,9 @@ const page=(req:Request,items:unknown[],size=20)=>{
   return {page:currentPage,pageSize:size,total:items.length,items:items.slice((currentPage-1)*size,currentPage*size)}
 }
 const query=(req:Request)=>v.text.parse(req.query.q??'').toLowerCase()
+api.get('/public/prayers',async(_,res)=>{
+  res.json(await publicTimings(new Date()))
+})
 api.get('/public/settings',async(_,res)=>{
   const site=await Settings.findById('site').lean().orFail()
   const {name,description,address,contact,image,branding,currency,enabled,names,amounts}=site
@@ -48,24 +52,31 @@ api.get(['/public/contributions','/public/contributions/summary'],async(req,res)
   const {site,rows,received}=await mongoose.connection.transaction(async session=>{
     const site=await Settings.findById('site').session(session).lean().orFail()
     if(!site.enabled) throw new Failure('Contribution records are unavailable',403)
+    const year=month.slice(0,4)
+    const range=req.path.endsWith('/summary')?month:{$gte:year+'-01',$lte:year+'-12'}
     const families=await Family.find({joined:{$lte:month},$or:[{inactive:{$exists:false}},{inactive:{$gt:month}}]})
-      .select('head rate rates').sort({head:1,_id:1}).session(session).lean()
-    const snapshots=await MonthlyContribution.find({month}).session(session).lean()
-    const snapshotsByFamily=new Map(snapshots.map(d=>[String(d.family),d]))
-    const allocations=await PaymentAllocation.aggregate<{_id:unknown;amount:number}>([
-      {$match:{month}},
+      .select('head joined inactive rate rates').sort({head:1,_id:1}).session(session).lean()
+    const snapshots=await MonthlyContribution.find({month:range}).session(session).lean()
+    const snapshotsByFamily=new Map(snapshots.map(d=>[String(d.family)+d.month,d]))
+    const allocations=await PaymentAllocation.aggregate<{_id:{family:unknown;month:string};amount:number}>([
+      {$match:{month:range}},
       {$lookup:{from:Payment.collection.name,localField:'payment',foreignField:'_id',as:'source'}},
       {$match:{'source.0':{$exists:true},'source.reversal.time':{$exists:false}}},
-      {$group:{_id:'$family',amount:{$sum:'$amount'}}}
+      {$group:{_id:{family:'$family',month:'$month'},amount:{$sum:'$amount'}}}
     ]).session(session)
-    const paid=new Map(allocations.map(a=>[String(a._id),a.amount]))
+    const paid=new Map(allocations.map(a=>[String(a._id.family)+a._id.month,a.amount]))
+    const months=typeof range==='string'?[month]:Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0'))
     const rows=families.map(f=>{
       const key=String(f._id)
-      const saved=snapshotsByFamily.get(key)
-      const due=obligations({joined:month,rate:f.rate??undefined,rates:f.rates as Rate[]},month,site.rates as Rate[],
-        saved?[{month,amount:saved.amount,exemption:saved.exemption??undefined}]:[])
-      const row=balances(due,[{month,amount:paid.get(key)??0}])[0]
-      return {...row,head:f.head}
+      const saved=months.flatMap(m=>{
+        const d=snapshotsByFamily.get(key+m)
+        return d?[{month:m,amount:d.amount,exemption:d.exemption??undefined}]:[]
+      })
+      const due=obligations({joined:f.joined!>months[0]?f.joined!:months[0],
+        inactive:f.inactive??undefined,rate:f.rate??undefined,rates:f.rates as Rate[]},months.at(-1)!,site.rates as Rate[],saved)
+      const monthly=balances(due,months.map(m=>({month:m,amount:paid.get(key+m)??0})))
+      const row=monthly.find(r=>r.month===month)!
+      return {...row,head:f.head,months:months.map(m=>monthly.find(r=>r.month===m)?.status??'Not applicable')}
     })
     const receipts=site.amounts?await Payment.aggregate<{total:number}>([
       {$match:{date:{$gte:month+'-01',$lte:month+'-31'},'reversal.time':{$exists:false}}},
@@ -79,7 +90,7 @@ api.get(['/public/contributions','/public/contributions/summary'],async(req,res)
   const q=query(req)
   const status=z.enum(['Paid','Partial','Unpaid','Exempt']).optional().parse(req.query.status)
   const visible=rows.filter(r=>(!status||r.status===status)&&r.head?.toLowerCase().includes(q))
-  res.json({totals,...page(req,visible.map(r=>({head:r.head,status:r.status,
+  res.json({totals,...page(req,visible.map(r=>({head:r.head,status:r.status,months:r.months,
     ...(site.amounts?{amount:r.amount,paid:r.paid,pending:r.pending}:{})})),10)})
 })
 const dummy=bcrypt.hashSync('unavailable',12)
@@ -116,6 +127,22 @@ api.use(async(req,res,next)=>{
   }catch{next(new Failure('Session expired',401))}
 })
 api.get('/auth/me',(_,res)=>res.json({email:res.locals.actor}))
+api.get('/prayers',async(req,res)=>{
+  const day=v.date.parse(req.query.day??today())
+  const data=await scheduleFor(day)
+  const upcoming=await PrayerSchedule.distinct('effectiveFrom',{effectiveFrom:{$gt:today()}})
+  res.json({day,data,upcoming:upcoming.sort()})
+})
+api.post('/prayers',async(req,res)=>{
+  const data=schedule.parse(req.body)
+  if(data.effectiveFrom<today())throw new Failure('Choose today or a future date',400)
+  await mongoose.connection.transaction(async session=>{
+    await PrayerSchedule.updateOne({effectiveFrom:data.effectiveFrom},
+      {$set:{...data,updatedBy:res.locals.admin._id}},{upsert:true,session,runValidators:true})
+    await audit(session,res.locals.actor,'Nimaz timings saved',data.effectiveFrom)
+  })
+  res.json({ok:true})
+})
 api.post(['/auth/logout','/auth/change-password'],async(req,res)=>{
   const admin=res.locals.admin
   if(req.path.endsWith('password')){
