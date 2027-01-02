@@ -96,7 +96,7 @@ api.get(['/public/contributions','/public/contributions/summary'],async(req,res)
 const dummy=bcrypt.hashSync('unavailable',12)
 const cookieName='gausia_admin'
 const secure=process.env.NODE_ENV==='production'
-const cookieOptions={httpOnly:true,secure,sameSite:secure?'none' as const:'lax' as const,path:'/api/v1'}
+const cookieOptions={httpOnly:true,secure,partitioned:secure,sameSite:secure?'none' as const:'lax' as const,path:'/api/v1'}
 const remembered=(req:Request)=>req.headers.cookie?.split(';').map(c=>c.trim()).find(c=>c.startsWith(cookieName+'='))?.slice(cookieName.length+1)
 api.post('/auth/login',rateLimit({windowMs:900000,limit:8,message:{error:'Try again later'}}),async(req,res)=>{
   const input=z.object({email:v.email,password:z.string().max(128),remember:z.boolean().optional()}).safeParse(req.body)

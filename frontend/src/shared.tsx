@@ -9,6 +9,8 @@ export function returnToLogin(){
   location.replace(import.meta.env.DEV?'/login':'#/login')
 }
 let token=''
+let remembered=false
+export function rememberSession(){remembered=true}
 export function session(value:string){token=value}
 export const logged=()=>!!token
 export async function api<T=unknown>(path:string,data?:unknown,method='POST'):Promise<T>{
@@ -16,9 +18,13 @@ export async function api<T=unknown>(path:string,data?:unknown,method='POST'):Pr
   const res=await fetch(base+path,{credentials:'include',method:data?method:'GET',headers:{
     ...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})
   },body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(90000)})
-  if(res.status===401&&token){token='';returnToLogin()}
+  if(res.status===401&&(token||remembered)&&path!=='/auth/login'){
+    token=''
+    remembered=false
+    returnToLogin()
+  }
   const result=await res.json().catch(()=>({error:'Service starting. Please retry.'}))
-  if(!res.ok) throw Error(result.error||'Request failed')
+  if(!res.ok) throw Object.assign(Error(result.error||'Request failed'),{status:res.status})
   return result
 }
 export type Site={name:string;description:string;address:string;contact:string;branding:string;currency:string;image:string;enabled:boolean;amounts:boolean;names:boolean;current:string;rate?:number;rates:{month:string;amount:number}[]}

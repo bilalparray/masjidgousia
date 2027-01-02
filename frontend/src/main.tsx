@@ -7,7 +7,7 @@ import {zodResolver} from '@hookform/resolvers/zod'
 import {z} from 'zod'
 import {Toaster} from 'sonner'
 import {Menu,MoonStar,ArrowRight,Eye,EyeOff,Mail,LockKeyhole,X,Search,Users,Wallet,CheckCircle2,Clock,ChartPie,HeartHandshake,BookOpen} from 'lucide-react'
-import {api,base,session,logged,useData,useSearch,Loading,Rows,Pager,Money,type Site,type Row,type Page,type Totals} from './shared'
+import {api,base,session,logged,rememberSession,useData,useSearch,Loading,Rows,Pager,Money,type Site,type Row,type Page,type Totals} from './shared'
 import './style.css'
 import './admin.css'
 import {PublicPrayers} from './prayers'
@@ -34,8 +34,11 @@ function Login(){
         const remember=fields.has('remember')
         const response=await api<{token:string}>('/auth/login',{...data,remember})
         if(remember){
-          try{await api('/auth/me')}
-          catch{throw Error('Your browser blocked the session cookie. Allow cookies or sign in without Remember me.')}
+          try{await api('/auth/me');rememberSession()}
+          catch(error){
+            if((error as {status?:number}).status===401)throw Error('Your browser blocked the session cookie. Allow cookies or sign in without Remember me.')
+            throw error
+          }
         }else session(response.token)
         navigate('/admin',{replace:true})
       }catch(error){
@@ -148,12 +151,22 @@ function App(){
 }
 function AdminAccess({site,login}:{site:Site;login:boolean}){
   const [signedIn,setSignedIn]=useState<boolean|undefined>(logged()?true:undefined)
+  const [failure,setFailure]=useState<Error>()
+  const [attempt,retry]=useState(0)
   useEffect(()=>{
     if(logged()){setSignedIn(true);return}
     let active=true
-    api('/auth/me').then(()=>{if(active)setSignedIn(true)}).catch(()=>{if(active)setSignedIn(false)})
+    setFailure(undefined)
+    api('/auth/me').then(()=>{
+      if(active){rememberSession();setSignedIn(true)}
+    }).catch(error=>{
+      if(!active)return
+      if(error.status===401||!base)setSignedIn(false)
+      else setFailure(new Error('Unable to check your session. Please retry.'))
+    })
     return ()=>{active=false}
-  },[login])
+  },[login,attempt])
+  if(failure)return <Loading error={failure} retry={()=>retry(attempt+1)}/>
   if(signedIn===undefined)return <Loading/>
   if(signedIn||logged())return login?<Navigate to="/admin" replace/>:<Suspense fallback={<Loading/>}><Admin site={site}/></Suspense>
   return login?<Login/>:<Navigate to="/login" replace/>
